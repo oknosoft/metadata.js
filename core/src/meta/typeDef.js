@@ -98,10 +98,13 @@ export function typeDef(utils) {
 
     /**
      * @summary Проброс метода поиска менеджера данных по строке типа
-     * @param {String} type
+     * @param {String} [type] - имя или идентификатор типа
      * @return {DataManager}
      */
     mgr(type) {
+      if(!type) {
+        type = this.types[0]
+      }
       return utils[own].md.mgr(type);
     }
 
@@ -116,6 +119,7 @@ export function typeDef(utils) {
         return res;
       }
       const {types} = this;
+
       // для простых типов, возвращаем почти в лоб
       if(this.isSingleType) {
         if (this.datePart) {
@@ -132,7 +136,7 @@ export function typeDef(utils) {
 
       // для простых ссылочных, тоже почти в лоб
       if(this.isSingleRef && types) {
-        return this.mgr(types[0]).get(res);
+        return this.mgr().get(res);
       }
 
       // для дальнейшего разбора, потребуется тип значения
@@ -155,6 +159,15 @@ export function typeDef(utils) {
 
       // если доступны ссылочные и на входе строка
       if(this.isRef && rtype === string) {
+        if(res.length === 24) {
+          const mgr = this.mgr(res.substring(0,2));
+          if(mgr) {
+            return mgr.get(res);
+          }
+        }
+        if(res.startsWith('\x98')) {
+          return res.substring(1);
+        }
         const parts = res.split('|');
         if(parts.length === 1) {
           if(is.guid(res) && !is.emptyGuid(res)) {
@@ -181,7 +194,9 @@ export function typeDef(utils) {
         }
       }
 
-      if(rtype === 'object' && res instanceof this.constructor) {
+      if((rtype === 'boolean' && this.hasType('boolean')) ||
+        (rtype === 'number' && this.hasType('number')) ||
+        (rtype === 'object' && res instanceof this.constructor)) {
         return res;
       }
 

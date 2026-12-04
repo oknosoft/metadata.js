@@ -79,10 +79,22 @@ export class BaseDataObj extends OwnerObj {
       Object.defineProperty(this, state, {value: new InnerData(this, loading)});
     }
 
-    const {tabulars, fields} = this[meta]();
-    for(const name in tabulars) {
-      if(!tabulars[name].virtual || (this instanceof TabularSectionRow) || (this instanceof DataStruct)) {
-        this.#obj[name] = new TabularSection(this, name, this.#obj[name]);
+    if(!(this instanceof EnumObj)) {
+      const {tabulars, fields} = this[meta]();
+
+      for(const name in tabulars) {
+        if(!tabulars[name].virtual || (this instanceof TabularSectionRow) || (this instanceof DataStruct)) {
+          this.#obj[name] = new TabularSection(this, name, this.#obj[name]);
+        }
+      }
+
+      if(!this.empty()) {
+        for(const name in fields) {
+          const {type} = fields[name];
+          if(type.isRef) {
+            this.#obj[name] = type.fetchType(this.#obj[name]);
+          }
+        }
       }
     }
 
@@ -181,17 +193,19 @@ export class BaseDataObj extends OwnerObj {
 
   [get](f) {
     const res = this.#obj[f];
-    let {type} = this[meta](f);
-    if(type.isRef && res && typeof res === string) {
-      if(res[0] === '\x98') {
-        return res.substring(1);
+    if(typeof res === "undefined") {
+      let {type} = this[meta](f);
+      if(type.isSingleRef) {
+        const vm = type.mgr();
+        if(vm) {
+          this.#obj[f] = vm.get();
+          return this.#obj[f];
+        }
       }
-      const vm = type.mgr(res.substring(0, 2));
-      if(vm) {
-        return vm.get(res);
-      }
+      this.#obj[f] = type.fetchType();
+      return this.#obj[f];
     }
-    return type.fetchType(res);
+    return res;
   }
 
   [notify](f) {
@@ -368,7 +382,7 @@ export class BaseDataObj extends OwnerObj {
    */
   toJSON() {
 
-    const {utils: {blank, b62}, classes: {Meta}} = this[own].root;
+    const {utils: {blank, b62, is}, classes: {Meta}} = this[own].root;
     const {ref, timestamp, uid, captured, editor, _attachments, is_folder, ...raw} = this.#obj;
     const {fields, tabulars, hierarchical, groupHierarchy} = this[meta]();
     const res = this instanceof TabularSectionRow ? {} : {ref};
@@ -379,10 +393,10 @@ export class BaseDataObj extends OwnerObj {
       const v = raw[fld];
       const {type} = fields[fld];
       if(v !== undefined) {
-        if(type.isSingleType && (!v || v === blank.guid || v.substring?.(2) === b62.nil)) {
+        if(type.isSingleType && (!v || v.empty?.())) {
           continue;
         }
-        res[fld] = v;
+        res[fld] = is.dataObj(v) ? v.ref : v;
       }
     }
     for(const fld in tabulars) {
@@ -1581,6 +1595,10 @@ export class TabularSectionRow extends BaseDataObj {
 
   get [state]() {
     return this[own][own][state];
+  }
+
+  empty() {
+    return false;
   }
 
   /**
