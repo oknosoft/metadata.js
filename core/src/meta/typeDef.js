@@ -159,22 +159,21 @@ export function typeDef(utils) {
 
       // если доступны ссылочные и на входе строка
       if(this.isRef && rtype === string) {
-        if(res.length === 24) {
-          const mgr = this.mgr(res.substring(0,2));
-          if(mgr) {
-            return mgr.get(res);
-          }
-        }
         if(res.startsWith('\x98')) {
           return res.substring(1);
+        }
+        const mgr = this.mgr(res.substring(0,2));
+        if(mgr && this.hasType(mgr.className)) {
+          return mgr.get(res);
         }
         const parts = res.split('|');
         if(parts.length === 1) {
           if(is.guid(res) && !is.emptyGuid(res)) {
+            const bid = utils.b62.encode(res);
             for(const test of types) {
               if(test.includes('.')) {
                 const mgr = this.mgr(test);
-                const o = mgr.byRef(res);
+                const o = mgr.byRef(`${mgr.id}${bid}`);
                 if(o) {
                   // TODO:
                   return o;
@@ -206,7 +205,7 @@ export function typeDef(utils) {
           return res;
         }
 
-        if(this.hasOwnProperty('str_len') && !is.guid(res)) {
+        if(this.hasOwnProperty('strLen') && !is.guid(res)) {
           return res;
         }
 

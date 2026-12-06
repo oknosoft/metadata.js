@@ -90,8 +90,11 @@ export class BaseDataObj extends OwnerObj {
 
       if(!this.empty()) {
         for(const name in fields) {
-          const {type} = fields[name];
+          let {type, choiceType} = fields[name];
           if(type.isRef) {
+            if(choiceType) {
+              
+            }
             this.#obj[name] = type.fetchType(this.#obj[name]);
           }
         }
