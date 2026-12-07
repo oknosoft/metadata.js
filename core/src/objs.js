@@ -93,7 +93,7 @@ export class BaseDataObj extends OwnerObj {
           let {type, choiceType} = fields[name];
           if(type.isRef) {
             if(choiceType) {
-              
+
             }
             this.#obj[name] = type.fetchType(this.#obj[name]);
           }
@@ -236,10 +236,12 @@ export class BaseDataObj extends OwnerObj {
   [set](f, v) {
     const curr = this[state];
     const {utils} = this[own];
-    const mf = this[meta](f).type;
+    const mf = this[meta](f);
+    const {type} = mf;
     const obj = this.#obj;
 
-    // выполняем value_change с блокировкой эскалации
+    // выполняем valueChange с блокировкой эскалации
+    // внутри valueChange, можно выбросить ошибку, тогда ничего не установится
     if(!curr.loading) {
       curr.loading = true;
       this.valueChange(f, mf, v);
@@ -252,87 +254,17 @@ export class BaseDataObj extends OwnerObj {
     else if(f === 'ref') {
       obj[f] = utils.fix.guid(v);
     }
-    else if(v instanceof DataObj && mf.isRef) {
-      const ref = utils.fix.guid(v, false);
-      obj[f] = mf.isSingleRef ? ref : `${v[meta]().id}|${ref}`;
-    }
-    else if(mf.isRef) {
-
-      if(mf.digits && typeof v === 'number' || mf.hasOwnProperty('strLen') && typeof v === string && !utils.is.guid(v)) {
-        obj[f] = v;
+    else if(v instanceof DataObj) {
+      if(!type.isRef) {
+        throw new Error('Попытка присвоить DataObj полю примитивного типа');
       }
-      else if(typeof v === 'boolean' && mf.types.indexOf('boolean') != -1) {
-        obj[f] = v;
+      if(!type.hasType(v.className)) {
+        throw new Error(`Недопустимый тип ${v.className}`);
       }
-      else if(mf.datePart && v instanceof Date) {
-        obj[f] = v;
-      }
-      else {
-        obj[f] = utils.fix.guid(v);
-
-        if(utils.is.dataObj(v) && mf.hasType(v[own].className)) {
-
-        }
-        else {
-          let mgr = v?.[own];
-          if(mgr) {
-            if(mgr.isEnum) {
-              if(typeof v === string) {
-                obj[f] = v;
-              }
-              else if(!v) {
-                obj[f] = '';
-              }
-              else if(typeof v === 'object') {
-                obj[f] = v.ref || v.name || '';
-              }
-            }
-            else if(v?.presentation) {
-              if(v.type && !(v instanceof DataObj)) {
-                delete v.type;
-              }
-              mgr.create(v);
-            }
-            else if(!utils.is.dataMgr(mgr)) {
-              obj[f] = this.fetch_type(v, mgr);
-            }
-          }
-          else {
-            if(typeof v !== 'object') {
-              obj[f] = v;
-            }
-          }
-        }
-      }
-    }
-    else if(mf.datePart) {
-      obj[f] = utils.fix.date(v, !mf.hasOwnProperty('strLen'));
-    }
-    else if(mf.digits) {
-      obj[f] = utils.fix.number(v, !mf.hasOwnProperty('strLen'));
-    }
-    else if(mf.types?.[0] == 'boolean') {
-      obj[f] = utils.fix.boolean(v);
-    }
-    else if(mf.types?.[0] == 'json') {
-      if(v && typeof v === string) {
-        try {
-          v = JSON.parse(v);
-        }
-        catch (e) {}
-      }
-      if(typeof v === 'object') {
-        const tmp = utils.clone(v);
-        if(tmp && typeof obj[f] === 'object') {
-          Object.assign(obj[f], tmp);
-        }
-        else {
-          obj[f] = tmp;
-        }
-      }
+      obj[f] = v;
     }
     else {
-      obj[f] = v;
+      obj[f] = type.fetchType(v);
     }
     this[notify](f);
   }

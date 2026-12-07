@@ -159,12 +159,12 @@ export function typeDef(utils) {
 
       // если доступны ссылочные и на входе строка
       if(this.isRef && rtype === string) {
-        if(res.startsWith('\x98')) {
-          return res.substring(1);
-        }
         const mgr = this.mgr(res.substring(0,2));
         if(mgr && this.hasType(mgr.className)) {
           return mgr.get(res);
+        }
+        if(res.startsWith('\x98')) {
+          return res.substring(1);
         }
         const parts = res.split('|');
         if(parts.length === 1) {
@@ -238,11 +238,8 @@ export function typeDef(utils) {
       else if(this.digits) {
         return fix.number(res, !this.hasOwnProperty('strLen'));
       }
-      else if(types?.[0] == 'boolean') {
+      else if(this.hasType('boolean')) {
         return fix.boolean(res);
-      }
-      else if(types?.[0] == 'json') {
-        return rtype === 'object' ? res : {};
       }
       else {
         return res;

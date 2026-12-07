@@ -56,8 +56,28 @@ export const b62 = {
     const uid = v?.valueOf();
     if(typeof uid === 'string') {
       const {length} = uid;
-      return  uid.substring(length - 22) === this.nil;
+      return uid.substring(length - 22) === this.nil;
     }
     return false;
+  },
+
+  /**
+   * @summary Проверяет, может ли строка содержать b62id
+   * @param v
+   * @return {boolean}
+   */
+  test(str) {
+    if(str.length !== 24) {
+      str = str.substring(2);
+    }
+    if(str.length !== 22) {
+      return false;
+    }
+    for(let i=0; i<22; i++) {
+      if(!alphabet.includes(str[i])) {
+        return false;
+      }
+    }
+    return true;
   }
 };
