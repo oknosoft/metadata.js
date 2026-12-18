@@ -218,53 +218,6 @@ class AppMetadata extends MetaEventEmitter {
   }
 
   /**
-   * @summary Создаёт строку SQL с командами создания таблиц для всех объектов метаданных
-   * @method createTables
-   */
-  createTables(callback, attr) {
-
-    const owner = this[own];
-    const data_names = [];
-    const managers = this.classes();
-
-    let cstep = 0, create = (attr && attr.postgres) ? '' : 'USE md; ';
-
-    function on_table_created() {
-
-      cstep--;
-      if(cstep == 0) {
-        if(callback) {
-          callback(create);
-        }
-        else {
-          console.log(create);
-        }
-      }
-      else {
-        iteration();
-      }
-    }
-
-    function iteration() {
-      const data = data_names[cstep - 1];
-      if(data.class[data.name]) {
-        create += data.class[data.name].get_sql_struct(attr) + '; ';
-      }
-      on_table_created();
-    }
-
-    // TODO переписать на промисах и генераторах и перекинуть в синкер
-    for (let mgr in managers) {
-      for (let className in managers[mgr]) {
-        data_names.push({'class': owner[mgr], 'name': managers[mgr][className]});
-      }
-    }
-    cstep = data_names.length;
-
-    iteration();
-  }
-
-  /**
    * @summary Возвращает тип поля sql для типа данных
    *
    * @param mgr {DataManager}

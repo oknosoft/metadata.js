@@ -376,50 +376,33 @@ export default function propertiesClasses({cat, classes, symbols}, exclude) {
       return this.calculated.execute(obj);
     }
 
-    values() {
-      const {propertyValues} = this[mgr].root.cat;
-      const refs = this._raw('values') || propertyValues.filter((v) => v.owner === this);
-      return refs.map(ref => propertyValues.get(ref));
-    }
-
-    valuesHierarchy() {
-      const {propertyValuesHierarchy} = this[mgr].root.cat;
-      return (this._raw('valuesHierarchy') || []).map(ref => propertyValuesHierarchy.get(ref));
+    get values() {
+      return this._raw('values') || [];
     }
 
     afterCreate(raw, attr, loading, direct) {
-      const {propertyValues, propertyValuesHierarchy} = this[mgr].root.cat;
-      let {values, valuesHierarchy, ref} = raw;
-      if(valuesHierarchy) {
-        for(const urow of valuesHierarchy) {
-          urow.owner = ref;
+      if(!this.empty()) {
+        let {values, ref} = raw;
+        if(values) {
+          const {propertyValues, propertyValuesHierarchy} = this[mgr].root.cat;
+          let manager = propertyValues;
+          for(const urow of values) {
+            urow.owner = ref;
+            if(urow.ref.startsWith('Vh')) {
+              manager = propertyValuesHierarchy;
+            }
+          }
+          propertyValues.load(values);
+          raw.values = values.map(v => manager.get(v.ref));
         }
-        propertyValuesHierarchy.load(valuesHierarchy);
-        raw.values = values.map(v => v.ref);
-      }
-      if(values) {
-        for(const urow of values) {
-          urow.owner = ref;
-        }
-        propertyValues.load(values);
-        raw.values = values.map(v => v.ref);
       }
     }
 
     toJSON() {
       const raw = super.toJSON();
-      const values = this.values();
+      const {values} = this;
       if(values.length) {
         raw.values = values.map(v => {
-          const json = v.toJSON();
-          delete json.owner;
-          delete json.timestamp;
-          return json;
-        });
-      }
-      const valuesHierarchy = this.valuesHierarchy();
-      if(valuesHierarchy.length) {
-        raw.valuesHierarchy = valuesHierarchy.map(v => {
           const json = v.toJSON();
           delete json.owner;
           delete json.timestamp;
